@@ -81,7 +81,7 @@ function createObservedText({
   stuckMemory,
   text,
 }: Parameters<typeof createObservedInput>[0]): string {
-  return `${text}\n\nCurrent mGBA status:\n${formatStatus(observation.status)}${formatState(observation.state)}${formatRecentActions(recentActions)}${formatStuckMemory(stuckMemory)}\n\nCurrent screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress.`;
+  return `${text}\n\nCurrent mGBA status:\n${formatStatus(observation.status)}${formatState(observation.state)}${formatSceneHint(observation.state)}${formatRecentActions(recentActions)}${formatStuckMemory(stuckMemory)}\n\nCurrent screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now.`;
 }
 
 export function formatStatus(status: MgbaStatus): string {
@@ -107,4 +107,16 @@ function formatState(state: PokemonStateObservation | undefined): string {
   }
 
   return `\n\nCurrent compact Pokémon state:\n${formatPokemonStateObservation(state)}`;
+}
+
+function formatSceneHint(state: PokemonStateObservation | undefined): string {
+  if (!state || state.readStatus !== "available") {
+    return "";
+  }
+
+  if (state.mapId === 38) {
+    return "\n\nLikely scene hint: Red's upstairs bedroom in Pallet Town. Immediate route-aligned objective: leave the bedroom by moving down and toward the stair/landing area, then continue downstairs. Treat the top-row TV/PC/bed corner as a low-value interaction zone. If recent turns probed that area with A or lateral moves without a scene transition, stop testing it and commit to the stair-exit route instead.";
+  }
+
+  return "";
 }
