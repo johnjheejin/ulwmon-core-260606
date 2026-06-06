@@ -118,7 +118,7 @@ describe("mGBA observation input", () => {
           "dialogueLike: visual-fallback",
           "menuLike: visual-fallback",
           "",
-          "Current screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress.",
+          "Current screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now.",
         ].join("\n"),
         type: "text",
       },
@@ -310,13 +310,68 @@ describe("mGBA observation input", () => {
         "recent recovery attempts:",
         '- turn 30: tap: {"button":"A"} after map=12 x=7 y=14 facing=up',
         "",
-        "Current screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress.",
+        "Current screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now.",
       ].join("\n"),
       type: "text",
     });
     expect(input[0]).not.toEqual(
       expect.objectContaining({
         text: expect.stringContaining("hold:Direction0"),
+      })
+    );
+  });
+
+  it("adds a deterministic bedroom escape hint on map 38", () => {
+    const input = createObservedInput({
+      observation: {
+        screenshot: {
+          data: pngBase64,
+          mediaType: "image/png",
+          path: "/tmp/screen.png",
+        },
+        state: {
+          battle: false,
+          battleResult: 0,
+          battleType: 0,
+          dialogueLike: "visual-fallback",
+          direction: "up",
+          mapId: 38,
+          menuLike: "visual-fallback",
+          position: {
+            x: 4,
+            y: 6,
+          },
+          readStatus: "available",
+        },
+        status: {
+          activeButtons: [],
+          frame: 2817,
+          gameCode: "DMG-AR",
+          gameTitle: "PKMN RED ST",
+        },
+      },
+      text: "continue",
+    });
+
+    expect(input[0]).toEqual(
+      expect.objectContaining({
+        text: expect.stringContaining(
+          "Likely scene hint: Red's upstairs bedroom in Pallet Town."
+        ),
+      })
+    );
+    expect(input[0]).toEqual(
+      expect.objectContaining({
+        text: expect.stringContaining(
+          "Current position is x=4, y=6; immediate next-step bias: move Right across this row. Suggested exact next button: Right. If trying Right once leaves x,y unchanged on the next observation, treat that edge as blocked and use Down instead."
+        ),
+      })
+    );
+    expect(input[0]).toEqual(
+      expect.objectContaining({
+        text: expect.stringContaining(
+          "Never repeat the same blocked direction twice from the same x,y, and do not drift to a different row before finishing the current sweep unless the recommended button is blocked."
+        ),
       })
     );
   });

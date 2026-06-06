@@ -115,8 +115,78 @@ function formatSceneHint(state: PokemonStateObservation | undefined): string {
   }
 
   if (state.mapId === 38) {
-    return "\n\nLikely scene hint: Red's upstairs bedroom in Pallet Town. Immediate route-aligned objective: leave the bedroom by moving down and toward the stair/landing area, then continue downstairs. Treat the top-row TV/PC/bed corner as a low-value interaction zone. If recent turns probed that area with A or lateral moves without a scene transition, stop testing it and commit to the stair-exit route instead.";
+    return `\n\nLikely scene hint: Red's upstairs bedroom in Pallet Town. Immediate route-aligned objective: leave the bedroom, continue downstairs, and exit the house. Treat the top-row TV/PC/bed corner as a low-value interaction zone. If recent turns probed that area with A or lateral moves without a scene transition, stop testing it and commit to the stair-exit route instead.${formatBedroomEscapePolicy(state)}`;
   }
 
   return "";
+}
+
+function formatBedroomEscapePolicy(state: PokemonStateObservation): string {
+  const { x, y } = state.position;
+  if (x === null || y === null) {
+    return " Bedroom escape policy: do not use A here unless the screen visibly changes into dialogue or a transition. Prefer systematic movement over furniture probing.";
+  }
+
+  const nextStep = describeBedroomSearchStep(x, y);
+  return ` Bedroom escape policy: obey this deterministic stairs-search routine until mapId changes from 38. First, do not use A, Start, or Select in this room unless a map transition or dialogue has clearly started. Second, prefer directional movement only. Third, search the room systematically instead of wandering: move downward until the lowest reachable row, then sweep horizontally; when a side blocks further horizontal progress, move up one row and sweep the opposite direction. Current position is x=${x}, y=${y}; immediate next-step bias: ${nextStep.bias}. Suggested exact next button: ${nextStep.primary}. If trying ${nextStep.primary} once leaves x,y unchanged on the next observation, treat that edge as blocked and use ${nextStep.fallback} instead. Never repeat the same blocked direction twice from the same x,y, and do not drift to a different row before finishing the current sweep unless the recommended button is blocked. Ignore the TV, bed, PC, plants, and top wall unless the room transition path is fully exhausted.`;
+}
+
+function describeBedroomSearchStep(
+  x: number,
+  y: number
+): { bias: string; primary: string; fallback: string } {
+  if (y === 7 && x > 1) {
+    return {
+      bias: "move Left along the bottom row",
+      primary: "Left",
+      fallback: "Up",
+    };
+  }
+  if (y === 7 && x <= 1) {
+    return {
+      bias: "move Up one row, then begin sweeping Right",
+      primary: "Up",
+      fallback: "Right",
+    };
+  }
+  if (y === 6 && x < 7) {
+    return {
+      bias: "move Right across this row",
+      primary: "Right",
+      fallback: "Down",
+    };
+  }
+  if (y === 6 && x >= 7) {
+    return {
+      bias: "move Up one row, then begin sweeping Left",
+      primary: "Up",
+      fallback: "Left",
+    };
+  }
+  if (y === 5 && x > 1) {
+    return {
+      bias: "move Left across this row",
+      primary: "Left",
+      fallback: "Down",
+    };
+  }
+  if (y === 5 && x <= 1) {
+    return {
+      bias: "move Up one row, then begin sweeping Right",
+      primary: "Up",
+      fallback: "Right",
+    };
+  }
+  if (y < 5) {
+    return {
+      bias: "move Down to rejoin the lower-row stair search first",
+      primary: "Down",
+      fallback: x <= 4 ? "Right" : "Left",
+    };
+  }
+  return {
+    bias: "continue a one-row-at-a-time serpentine sweep and avoid repeating failed probes",
+    primary: "Down",
+    fallback: "Left",
+  };
 }
