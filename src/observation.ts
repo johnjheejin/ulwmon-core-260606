@@ -81,7 +81,7 @@ function createObservedText({
   stuckMemory,
   text,
 }: Parameters<typeof createObservedInput>[0]): string {
-  return `${text}\n\nCurrent mGBA status:\n${formatStatus(observation.status)}${formatState(observation.state)}${formatSceneHint(observation.state)}${formatRecentActions(recentActions)}${formatStuckMemory(stuckMemory)}\n\nCurrent screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now.`;
+  return `${text}\n\nCurrent mGBA status:\n${formatStatus(observation.status)}${formatState(observation.state)}${formatSceneHint(observation.state)}${formatRecentActions(recentActions)}${formatStuckMemory(stuckMemory)}${formatCurrentBlockedDirections({ state: observation.state, stuckMemory })}\n\nCurrent screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now. If the current-tile blocked-direction memory says a direction already failed from this exact tile, do not choose that same direction again until the position changes.`;
 }
 
 export function formatStatus(status: MgbaStatus): string {
@@ -99,6 +99,35 @@ function formatRecentActions(recentActions: readonly string[]): string {
   }
 
   return `\nrecent actions to avoid repeating blindly:\n${recentActions.map((action) => `- ${action}`).join("\n")}`;
+}
+
+function formatCurrentBlockedDirections({
+  state,
+  stuckMemory,
+}: {
+  state: PokemonStateObservation | undefined;
+  stuckMemory: StuckMemorySnapshot | undefined;
+}): string {
+  if (!state || state.readStatus !== "available" || !stuckMemory) {
+    return "";
+  }
+
+  const { mapId, position } = state;
+  if (mapId === null || position.x === null || position.y === null) {
+    return "";
+  }
+
+  const contextPrefix = `map=${mapId} x=${position.x} y=${position.y} `;
+  const blockedDirections = stuckMemory.failedMovementEdges
+    .filter((edge) => edge.context.startsWith(contextPrefix))
+    .map((edge) => edge.action.match(/:(Down|Left|Right|Up)$/)?.[1])
+    .filter((direction): direction is string => Boolean(direction));
+
+  if (blockedDirections.length === 0) {
+    return "";
+  }
+
+  return `\ncurrent-tile blocked-direction memory: from this exact tile, these movement directions already failed without position change: ${blockedDirections.join(", ")}. Do not choose any of those blocked directions again until the tile changes.`;
 }
 
 function formatState(state: PokemonStateObservation | undefined): string {

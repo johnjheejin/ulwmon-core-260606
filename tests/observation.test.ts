@@ -118,7 +118,7 @@ describe("mGBA observation input", () => {
           "dialogueLike: visual-fallback",
           "menuLike: visual-fallback",
           "",
-          "Current screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now.",
+          "Current screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now. If the current-tile blocked-direction memory says a direction already failed from this exact tile, do not choose that same direction again until the position changes.",
         ].join("\n"),
         type: "text",
       },
@@ -310,7 +310,7 @@ describe("mGBA observation input", () => {
         "recent recovery attempts:",
         '- turn 30: tap: {"button":"A"} after map=12 x=7 y=14 facing=up',
         "",
-        "Current screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now.",
+        "Current screenshot: attached image below. Red grid lines are movement guide lines marking 16x16 Game Boy movement-cell boundaries. Treat the red grid as movement guide lines. First distinguish blocked cells, open walkable cells, and interactable-looking objects. In indoor scenes, solid black areas/borders/void, walls, furniture, and counters are blocked; visible floor tiles are walkable unless occupied. However, if a black/dark tile looks like a doorway, carpet, threshold, stairs, mat, path marker, or other movement-guiding feature, approach or test it once as a possible transition/exit. Then either move through open floor to explore unseen areas or face an object and press A to interact. Avoid repeating recent actions that did not visibly change progress. If the recent action list shows the same button repeated without progress, that is a failed hypothesis: choose a different button or movement action now. If the current-tile blocked-direction memory says a direction already failed from this exact tile, do not choose that same direction again until the position changes.",
       ].join("\n"),
       type: "text",
     });
@@ -371,6 +371,71 @@ describe("mGBA observation input", () => {
       expect.objectContaining({
         text: expect.stringContaining(
           "Never repeat the same blocked direction twice from the same x,y, and do not drift to a different row before finishing the current sweep unless the recommended button is blocked."
+        ),
+      })
+    );
+  });
+
+  it("surfaces current-tile blocked directions from stuck memory", () => {
+    const input = createObservedInput({
+      observation: {
+        screenshot: {
+          data: pngBase64,
+          mediaType: "image/png",
+          path: "/tmp/screen.png",
+        },
+        state: {
+          battle: false,
+          battleResult: 0,
+          battleType: 0,
+          dialogueLike: "visual-fallback",
+          direction: "left",
+          mapId: 38,
+          menuLike: "visual-fallback",
+          position: {
+            x: 4,
+            y: 5,
+          },
+          readStatus: "available",
+        },
+        status: {
+          activeButtons: [],
+          frame: 2817,
+          gameCode: "DMG-AR",
+          gameTitle: "PKMN RED ST",
+        },
+      },
+      stuckMemory: {
+        failedMovementEdges: [
+          {
+            action: "hold:Left",
+            attempts: 2,
+            context: "map=38 x=4 y=5 facing=left",
+            lastSeenTurn: 14,
+          },
+          {
+            action: "hold:Up",
+            attempts: 3,
+            context: "map=38 x=4 y=5 facing=up",
+            lastSeenTurn: 15,
+          },
+          {
+            action: "hold:Right",
+            attempts: 2,
+            context: "map=38 x=2 y=5 facing=right",
+            lastSeenTurn: 11,
+          },
+        ],
+        recentRecoveryAttempts: [],
+        stuckEvents: 1,
+      },
+      text: "continue",
+    });
+
+    expect(input[0]).toEqual(
+      expect.objectContaining({
+        text: expect.stringContaining(
+          "current-tile blocked-direction memory: from this exact tile, these movement directions already failed without position change: Left, Up. Do not choose any of those blocked directions again until the tile changes."
         ),
       })
     );
