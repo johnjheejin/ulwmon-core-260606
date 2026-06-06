@@ -144,7 +144,7 @@ function formatSceneHint(state: PokemonStateObservation | undefined): string {
   }
 
   if (state.mapId === 38) {
-    return `\n\nLikely scene hint: Red's upstairs bedroom in Pallet Town. Immediate route-aligned objective: leave the bedroom, continue downstairs, and exit the house. Treat the top-row TV/PC/bed corner as a low-value interaction zone. If recent turns probed that area with A or lateral moves without a scene transition, stop testing it and commit to the stair-exit route instead.${formatBedroomEscapePolicy(state)}`;
+    return `\n\nLikely scene hint: Red's upstairs bedroom in Pallet Town. Immediate route-aligned objective: leave the bedroom, continue downstairs, and exit the house. The useful exit is the upstairs stair opening in the upper-right area of the room; treat the bed/TV/PC furniture area as low-value interaction space. If recent turns probed furniture or drifted left/down without a scene transition, stop testing that and commit back to the upper-right stair route instead.${formatBedroomEscapePolicy(state)}`;
   }
 
   return "";
@@ -153,69 +153,48 @@ function formatSceneHint(state: PokemonStateObservation | undefined): string {
 function formatBedroomEscapePolicy(state: PokemonStateObservation): string {
   const { x, y } = state.position;
   if (x === null || y === null) {
-    return " Bedroom escape policy: do not use A here unless the screen visibly changes into dialogue or a transition. Prefer systematic movement over furniture probing.";
+    return " Bedroom escape policy: do not use A here unless the screen visibly changes into dialogue or a transition. Prefer directional movement toward the upper-right stair opening over furniture probing.";
   }
 
   const nextStep = describeBedroomSearchStep(x, y);
-  return ` Bedroom escape policy: obey this deterministic stairs-search routine until mapId changes from 38. First, do not use A, Start, or Select in this room unless a map transition or dialogue has clearly started. Second, prefer directional movement only. Third, search the room systematically instead of wandering: move downward until the lowest reachable row, then sweep horizontally; when a side blocks further horizontal progress, move up one row and sweep the opposite direction. Current position is x=${x}, y=${y}; immediate next-step bias: ${nextStep.bias}. Suggested exact next button: ${nextStep.primary}. If trying ${nextStep.primary} once leaves x,y unchanged on the next observation, treat that edge as blocked and use ${nextStep.fallback} instead. Never repeat the same blocked direction twice from the same x,y, and do not drift to a different row before finishing the current sweep unless the recommended button is blocked. Ignore the TV, bed, PC, plants, and top wall unless the room transition path is fully exhausted.`;
+  return ` Bedroom escape policy: obey this deterministic stair-approach routine until mapId changes from 38. First, do not use A, Start, or Select in this room unless a map transition or dialogue has clearly started. Second, prefer directional movement only. Third, bias toward the upper-right stairs instead of room-wide sweeping: move upward until you reach the top reachable row, then move right until you reach the stair opening; if already on the top row, keep moving right; if already on the right side but not yet on the stair tile, move Up to align with the opening. Current position is x=${x}, y=${y}; immediate next-step bias: ${nextStep.bias}. Suggested exact next button: ${nextStep.primary}. If trying ${nextStep.primary} once leaves x,y unchanged on the next observation, treat that edge as blocked and use ${nextStep.fallback} instead. Never repeat the same blocked direction twice from the same x,y, and if both the primary and fallback are blocked from the same tile, choose the remaining direction that gets you closer to the upper-right corner rather than drifting back left/down. Ignore the TV, bed, PC, plants, and other furniture unless the stair route is visibly impossible.`;
 }
 
 function describeBedroomSearchStep(
   x: number,
   y: number
 ): { bias: string; primary: string; fallback: string } {
-  if (y === 7 && x > 1) {
+  if (y > 5) {
     return {
-      bias: "move Left along the bottom row",
-      primary: "Left",
-      fallback: "Up",
-    };
-  }
-  if (y === 7 && x <= 1) {
-    return {
-      bias: "move Up one row, then begin sweeping Right",
+      bias: "move Up toward the top walkway that leads to the stairs",
       primary: "Up",
       fallback: "Right",
     };
   }
-  if (y === 6 && x < 7) {
+  if (y === 5 && x < 7) {
     return {
-      bias: "move Right across this row",
+      bias: "move Right along the top walkway toward the stair opening",
+      primary: "Right",
+      fallback: "Up",
+    };
+  }
+  if (y === 5 && x >= 7) {
+    return {
+      bias: "keep moving Right until the stair opening is reached",
       primary: "Right",
       fallback: "Down",
     };
   }
-  if (y === 6 && x >= 7) {
+  if (y < 5 && x < 7) {
     return {
-      bias: "move Up one row, then begin sweeping Left",
-      primary: "Up",
-      fallback: "Left",
-    };
-  }
-  if (y === 5 && x > 1) {
-    return {
-      bias: "move Left across this row",
-      primary: "Left",
-      fallback: "Down",
-    };
-  }
-  if (y === 5 && x <= 1) {
-    return {
-      bias: "move Up one row, then begin sweeping Right",
-      primary: "Up",
-      fallback: "Right",
-    };
-  }
-  if (y < 5) {
-    return {
-      bias: "move Down to rejoin the lower-row stair search first",
-      primary: "Down",
-      fallback: x <= 4 ? "Right" : "Left",
+      bias: "move Right first, then re-align upward only if needed for the stair opening",
+      primary: "Right",
+      fallback: "Up",
     };
   }
   return {
-    bias: "continue a one-row-at-a-time serpentine sweep and avoid repeating failed probes",
-    primary: "Down",
-    fallback: "Left",
+    bias: "move Up to re-align with the upper-right stair opening",
+    primary: "Up",
+    fallback: "Right",
   };
 }

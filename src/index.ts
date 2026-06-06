@@ -82,26 +82,15 @@ let turnsRun = 0;
 
 const agent = await Agent.create({
   hooks: {
-    afterStep: async ({ result, signal, stepIndex }) => {
+    afterStep: async ({ result }) => {
       if (result !== "continue") {
         return;
       }
 
-      await waitThroughBlackFrames({
-        client: mgbaClient,
-        onIntervention: recordSupervisorIntervention,
-        signal,
-      });
-      const observation = await captureMgbaObservation(mgbaClient, signal);
-      observationBookkeeping.promoteObservation(observation, turnsRun);
-      await session.steer(
-        createObservedInput({
-          observation,
-          recentActions,
-          stuckMemory: stuckMemory.snapshot(),
-          text: `Fresh mGBA observation after continuing step ${stepIndex + 1}.`,
-        })
-      );
+      // Enforce one-action-per-turn locally.
+      // The next outer turn will inject a fresh observation before asking for
+      // another action, which prevents same-turn tool loops like repeated A spam.
+      session.interrupt();
     },
     beforeTurn: async ({ signal }) => {
       const observation = await captureMgbaObservation(mgbaClient, signal);

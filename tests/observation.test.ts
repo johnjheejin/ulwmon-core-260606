@@ -363,14 +363,21 @@ describe("mGBA observation input", () => {
     expect(input[0]).toEqual(
       expect.objectContaining({
         text: expect.stringContaining(
-          "Current position is x=4, y=6; immediate next-step bias: move Right across this row. Suggested exact next button: Right. If trying Right once leaves x,y unchanged on the next observation, treat that edge as blocked and use Down instead."
+          "The useful exit is the upstairs stair opening in the upper-right area of the room"
         ),
       })
     );
     expect(input[0]).toEqual(
       expect.objectContaining({
         text: expect.stringContaining(
-          "Never repeat the same blocked direction twice from the same x,y, and do not drift to a different row before finishing the current sweep unless the recommended button is blocked."
+          "Current position is x=4, y=6; immediate next-step bias: move Up toward the top walkway that leads to the stairs. Suggested exact next button: Up. If trying Up once leaves x,y unchanged on the next observation, treat that edge as blocked and use Right instead."
+        ),
+      })
+    );
+    expect(input[0]).toEqual(
+      expect.objectContaining({
+        text: expect.stringContaining(
+          "Never repeat the same blocked direction twice from the same x,y, and if both the primary and fallback are blocked from the same tile, choose the remaining direction that gets you closer to the upper-right corner rather than drifting back left/down."
         ),
       })
     );

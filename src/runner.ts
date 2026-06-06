@@ -29,6 +29,10 @@ export const POKEMON_OBJECTIVE_PROMPT = [
   "Before any tool call each turn, output an <action_plan>...</action_plan> block. In that block, briefly state the medium-term goal, blocked/open/object classification, intended target, next action, and which recent failed action pattern to avoid.",
   "Every turn, decide the next useful game action from that observation, output the action_plan block, execute exactly one control action, then stop with a brief progress note.",
   "Do not spam A through repeated turns. If A stops changing the game state, try directional movement, B, Start, or another hypothesis.",
+  "Early-game walkthrough priority: if you are still in Professor Oak's intro or other non-interactive opening text, repeatedly advance the intro with A until the naming menus and starting bedroom appear.",
+  "On player/rival naming menus, prefer simple preset/default name choices instead of getting stuck on text entry.",
+  "After the bedroom appears, immediate priority is: go downstairs, leave the house, walk north out of Pallet Town to trigger Oak, follow him to the lab, and obtain the first Pokémon.",
+  "Until the first Pokémon is obtained, prioritize this early-game route over free exploration.",
   "Do not reset, reload the ROM, restart, or erase progress under any circumstance.",
   "Do not stop, do not wait for user input, and do not declare completion as a stop condition.",
 ].join("\n");
@@ -48,7 +52,8 @@ export function createContinuationPrompt(turn: number): string {
     "Before calling any tool, output exactly one <action_plan>...</action_plan> block with the medium-term goal, visible blocked/open/object assessment, intended target, next action, and recent repetition to avoid.",
     "Choose exactly one safe game action that preserves progress, execute it, then summarize progress briefly and stop this turn.",
     "Never reset/reload/restart the game state; continue from the current state only.",
-    "Avoid repeating A-only input across turns unless the screenshot clearly shows advancing dialogue; if blocked, choose a non-A control before trying A again.",
+    "Avoid repeating A-only input across turns unless the screenshot clearly shows advancing dialogue. If the last action was A and progress did not visibly change, you must choose a non-A control this turn.",
+  "If the recent action list shows the same button repeated without progress, treat that as a failed hypothesis and force a different button or a movement action.",
     "Use the recent action context below to avoid retrying the same movement or object interaction when it did not visibly change progress.",
     "There is no CLI prompt, completion marker, or stop condition. Continue indefinitely.",
   ].join("\n");
